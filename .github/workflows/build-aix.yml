@@ -40,19 +40,23 @@ jobs:
           data["info"]["version"] = 1
           with open(p, "w", encoding="utf-8") as f:
               json.dump(data, f, ensure_ascii=False, indent=2)
-              f.write("\\n")
+              f.write("\n")
           PY
 
-      - name: Build AIX package for WebAssembly
+      - name: Build and verify AIX package
         working-directory: upstream/src/rust/zh.copymanga
         env:
           CARGO_BUILD_TARGET: wasm32-unknown-unknown
+          RUSTFLAGS: "-C link-arg=--allow-undefined"
+        shell: bash
         run: |
+          set -euo pipefail
           chmod +x build.sh
           ./build.sh
           test -s package.aix
           unzip -l package.aix | tee package-contents.txt
           unzip -Z1 package.aix | grep -qx 'Payload/main.wasm'
+          unzip -p package.aix Payload/main.wasm | head -c 8 | od -An -tx1
 
       - name: Upload AIX artifact
         uses: actions/upload-artifact@v4
