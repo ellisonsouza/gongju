@@ -1,0 +1,60 @@
+name: Build CopyManga Ultra HD AIX
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+
+      - name: Checkout upstream CopyManga source
+        uses: actions/checkout@v4
+        with:
+          repository: suiyuran/aidoku-zh-sources
+          ref: main
+          path: upstream
+
+      - name: Install Rust nightly and wasm target
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Set custom source identity
+        working-directory: upstream/src/rust/zh.copymanga
+        run: |
+          python3 - <<'PY'
+          import json
+          p = "res/source.json"
+          with open(p, encoding="utf-8") as f:
+              data = json.load(f)
+          data["info"]["id"] = "com.ellisonsouza.copymanga-ultrahd"
+          data["info"]["name"] = "CopyManga Ultra HD"
+          data["info"]["version"] = 1
+          with open(p, "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
+
+      - name: Build AIX package
+        working-directory: upstream/src/rust/zh.copymanga
+        run: |
+          chmod +x build.sh
+          ./build.sh
+          test -s package.aix
+          unzip -l package.aix
+
+      - name: Upload AIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CopyManga-Ultra-HD-aix
+          path: upstream/src/rust/zh.copymanga/package.aix
+          if-no-files-found: error
+          retention-days: 14
